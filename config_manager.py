@@ -5,7 +5,7 @@ CONFIG_FILE = 'config.ini'
 
 class ConfigManager:
     def __init__(self):
-        self.config = configparser.ConfigParser()
+        self.config = configparser.ConfigParser(allow_no_value=True)
 
     def ensure_config(self, stdscr=None):
         """
@@ -39,11 +39,22 @@ class ConfigManager:
                     curses.curs_set(0)
             except Exception:
                 pass
-            self.config['GENERAL'] = {'directorio_musica': path}
+            self.config['GENERAL'] = {
+                '; RUTA A TU CARPETA DE MUSICA': None,
+                'music_dir': path
+                }
+            self.config['UI'] = {
+                '; OPCIONES BASICAS DE COLORES': None, 
+                'bckgrd_color': 'CYAN', 
+                'font_color' : 'BLACK',
+                '; COLORES PARA TERMINALES AVANZADAS (256 COLORES)': None,
+                'pro_bckgrd_color': '201',
+                'pro_font_color': '234'
+                }
             with open(CONFIG_FILE, 'w') as f:
                 self.config.write(f)
             return os.path.expanduser(path)
 
         # si existe
         self.config.read(CONFIG_FILE)
-        return os.path.expanduser(self.config.get('GENERAL', 'directorio_musica'))
+        return os.path.expanduser(self.config.get('GENERAL', 'music_dir'))
