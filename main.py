@@ -1,4 +1,6 @@
+import configparser
 import curses
+import sys
 from config_manager import ConfigManager
 from color_manager import ColorManager
 from filesystem import FileSystem
@@ -7,23 +9,29 @@ from player import MusicPlayer
 from ui import UI
 
 def program(stdscr):
-    # Inicializaciones curses y colores
-    curses.curs_set(0)
-    cm = ColorManager()
-    cm.init_colors()
+    try:
+        curses.curs_set(0)
+    except curses.error:
+        pass
 
-    # Cargar/crear config (pedirá ruta si no hay config.ini)
+    # Load or create the configuration before initializing the palette.
     cfgm = ConfigManager()
     root = cfgm.ensure_config(stdscr)
 
-    # Inicializar subsistemas
+    cm = ColorManager()
+    cm.init_colors(cfgm.config)
+
     fs = FileSystem(root)
     meta = MetadataExtractor()
     player = MusicPlayer()
 
-    # UI principal
     ui = UI(stdscr, cm, fs, player, meta)
     ui.run()
 
 if __name__ == '__main__':
-    curses.wrapper(program)
+    try:
+        curses.wrapper(program)
+    except (configparser.Error, curses.error, OSError, ValueError) as error:
+        # The wrapper restores the terminal before startup errors are printed.
+        print(f'Music Player: {error}', file=sys.stderr)
+        sys.exit(1)

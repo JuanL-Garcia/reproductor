@@ -1,39 +1,36 @@
-from mutagen.mp3 import MP3
-from mutagen.id3 import ID3, ID3NoHeaderError
+from os.path import basename
+
+from mutagen import File, MutagenError
+
 
 class MetadataExtractor:
     def extract(self, path):
-        """
-        Extrae metadatos básicos (Título, Artista, Álbum, Duración).
-        Si no hay tags, devuelve valores por defecto.
-        """
+        """Read display metadata, with defaults for missing tags or unreadable files."""
         result = {
-            "Título": None,
-            "Artista": None,
-            "Álbum": None,
-            "Duración": None
+            'Título': basename(path),
+            'Artista': 'Unknown',
+            'Álbum': 'Unknown',
+            'Duración': '00:00',
         }
         try:
-            audio = MP3(path, ID3=ID3)
-            # Títulos comunes
-            titulo = audio.tags.get('TIT2') if audio.tags is not None else None
-            artista = audio.tags.get('TPE1') if audio.tags is not None else None
-            album = audio.tags.get('TALB') if audio.tags is not None else None
+            audio = File(path, easy=True)
+            if audio is None:
+                return result
 
-            result["Título"] = str(titulo) if titulo else os_path_basename(path)
-            result["Artista"] = str(artista) if artista else "Desconocido"
-            result["Álbum"] = str(album) if album else "Desconocido"
-            # Duración en segundos -> mm:ss
-            durata = int(audio.info.length) if audio.info and audio.info.length else 0
-            result["Duración"] = f"{durata//60:02d}:{durata%60:02d}"
-        except Exception:
-            # Fallback simple si mutagen falla
-            result["Título"] = os_path_basename(path)
-            result["Artista"] = "Desconocido"
-            result["Álbum"] = "Desconocido"
-            result["Duración"] = "00:00"
+            seconds = int(getattr(audio.info, 'length', 0) or 0)
+            minutes, seconds = divmod(seconds, 60)
+            result['Duración'] = f'{minutes:02d}:{seconds:02d}'
+
+            tags = audio.tags or {}
+            fields = (('Título', 'title'), ('Artista', 'artist'), ('Álbum', 'album'))
+            # WAV can expose raw ID3 frames even when easy tags were requested.
+            if any(tag in tags for tag in ('TIT2', 'TPE1', 'TALB')):
+                fields = (('Título', 'TIT2'), ('Artista', 'TPE1'), ('Álbum', 'TALB'))
+            for label, key in fields:
+                values = tags.get(key)
+                if values:
+                    result[label] = str(getattr(values, 'text', values)[0])
+        except (MutagenError, OSError, ValueError):
+            # An unreadable tag should not interrupt playback.
+            pass
         return result
-
-def os_path_basename(path):
-    import os
-    return os.path.basename(path)

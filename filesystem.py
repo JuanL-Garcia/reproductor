@@ -7,22 +7,28 @@ class FileSystem:
         self.root = os.path.expanduser(root)
 
     def list_folders(self):
-        """Lista carpetas dentro de root (no recursivo)."""
+        """List immediate subfolders of the music library."""
         try:
             items = os.listdir(self.root)
-        except FileNotFoundError:
+        except (FileNotFoundError, NotADirectoryError):
             return []
-        folders = [f for f in items if os.path.isdir(os.path.join(self.root, f))]
+        folders = [
+            name for name in items if os.path.isdir(os.path.join(self.root, name))
+        ]
         return sorted(folders)
 
     def list_tracks(self, folder):
-        """Lista pistas con extensión de audio en folder (no recursivo)."""
+        """List audio candidates directly inside the selected folder."""
         target = os.path.join(self.root, folder) if folder else self.root
         try:
             items = os.listdir(target)
-        except FileNotFoundError:
+        except (FileNotFoundError, NotADirectoryError):
             return []
-        tracks = [f for f in items if os.path.isfile(os.path.join(target, f)) and f.lower().endswith(AUDIO_EXTS)]
+        tracks = [
+            name for name in items
+            if name.lower().endswith(AUDIO_EXTS)
+            and os.path.isfile(os.path.join(target, name))
+        ]
         return sorted(tracks)
 
     def full_path(self, folder, filename):
